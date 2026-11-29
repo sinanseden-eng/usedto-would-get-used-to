@@ -13,7 +13,7 @@
     <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
     
     <!-- Babel to translate JSX in the browser -->
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.28.5/babel.min.js"></script>
 
     <link rel="stylesheet" href="assets/story-club/story-club.css">
 
@@ -26,6 +26,27 @@
         @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
         /* Simple arrow rotation utility */
         .rotate-180 { transform: rotate(180deg); }
+        .response-sheet { display: none; }
+
+        @media print {
+            @page { size: A4; margin: 15mm; }
+            html, body { background: white !important; }
+            .study-screen { display: none !important; }
+            .response-sheet { display: block; color: #161616; font: 11pt/1.45 'Segoe UI', sans-serif; }
+            .response-sheet h1 { font-size: 20pt; font-weight: 700; }
+            .response-sheet h2 { font-size: 14pt; font-weight: 700; margin: 1.2em 0 .4em; }
+            .response-sheet h2, .response-sheet h3 { break-after: avoid; page-break-after: avoid; }
+            .response-sheet h3 { font-weight: 700; }
+            .response-sheet header { border-bottom: 1px solid #999; padding-bottom: .7em; }
+            .response-sheet article { margin: .7em 0 1em; }
+            .response-sheet .printed-answer {
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+                margin-top: .25em;
+                widows: 2;
+                orphans: 2;
+            }
+        }
     </style>
 </head>
 <body class="bg-stone-50 text-stone-800">
@@ -55,7 +76,7 @@
         const storyArt = 'assets/story-club/';
         const clubScenes = [
             {
-                name: 'Used to', title: 'Behind the notebook', colour: '#ffc857',
+                id: 'used-to', name: 'Used to', title: 'Behind the notebook', colour: '#ffc857',
                 form: 'used to + V1', meaning: 'A past habit or state that has changed.',
                 question: 'Is Mina still afraid of the stage?',
                 answer: 'No. She was afraid last year, but now she enjoys going on stage.',
@@ -66,7 +87,7 @@
                 ]
             },
             {
-                name: 'Would', title: 'The Friday encore', colour: '#ff927e',
+                id: 'would', name: 'Would', title: 'The Friday encore', colour: '#ff927e',
                 form: 'would + V1', meaning: 'An action that happened again and again in the past.',
                 question: 'Which words tell us this happened more than once?',
                 answer: '“Every Friday” sets up a repeated past action. “Used to put on” also works here.',
@@ -77,7 +98,7 @@
                 ]
             },
             {
-                name: 'Get used to', title: 'Is that my voice?', colour: '#86ccff',
+                id: 'get-used-to', name: 'Get used to', title: 'Is that my voice?', colour: '#86ccff',
                 form: 'get used to + noun / -ing', meaning: 'Something feels more familiar with time.',
                 question: 'Does the microphone feel completely normal to Mina yet?',
                 answer: 'She is still adjusting. Each rehearsal feels a little easier.',
@@ -88,7 +109,7 @@
                 ]
             },
             {
-                name: 'Be used to', title: 'Another full house', colour: '#ffc65c',
+                id: 'be-used-to', name: 'Be used to', title: 'Another full house', colour: '#ffc65c',
                 form: 'be used to + noun / -ing', meaning: 'Something already feels normal or familiar.',
                 question: 'What changes if Mina says “I used to speak into a microphone”?',
                 answer: 'That describes a past habit. “I am used to speaking” tells us how familiar it feels now.',
@@ -100,7 +121,7 @@
             }
         ];
 
-        function StoryClub() {
+        function StoryClub({ answers, updateAnswer }) {
             const [sceneIndex, setSceneIndex] = useState(0);
             const [panelIndex, setPanelIndex] = useState(0);
             const [playing, setPlaying] = useState(false);
@@ -186,26 +207,41 @@
                 </div>
                 <div className="club-notice">
                     <div><strong>{scene.form}</strong><p>{scene.meaning}</p></div>
-                    <div><button className="club-question" type="button" aria-expanded={revealed} aria-controls="club-answer" onClick={() => setRevealed(!revealed)}>
-                        {scene.question}<span aria-hidden="true">{revealed ? '−' : '+'}</span></button>
-                        <p id="club-answer" hidden={!revealed}>{scene.answer}</p></div>
+                    <div>
+                        <button id="club-prompt" className="club-question" type="button" aria-expanded={revealed} aria-controls="club-answer" onClick={() => setRevealed(!revealed)}>
+                            {scene.question}<span aria-hidden="true">{revealed ? '−' : '+'}</span>
+                        </button>
+                        <p id="club-answer" hidden={!revealed}>{scene.answer}</p>
+                        <StudentAnswer id={responseKey('scene', scene.id)} promptId="club-prompt"
+                            answers={answers} updateAnswer={updateAnswer} />
+                    </div>
                 </div>
             </section>;
         }
 
-        function GrammarClip({ name, title, children }) {
+        const grammarClips = {
+            'swim-practice': { title: 'Swim Practice at 5:30?', question: 'What two things is the swimmer used to?' },
+            tokyo: { title: 'How’s Life in Tokyo?', question: 'What is still taking time to get used to? What took two weeks?' }
+        };
+
+        function GrammarClip({ name, answers, updateAnswer }) {
             const asset = 'assets/grammar-videos/' + name;
+            const { title, question } = grammarClips[name];
 
             return <figure className="my-4 overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
                 <figcaption className="px-3 py-3">
                     <span id={name + '-title'} className="block font-bold text-stone-900">{title}</span>
-                    <p id={name + '-prompt'} className="mt-1 text-sm text-stone-700">{children}</p>
+                    <p id={name + '-prompt'} className="mt-1 text-sm text-stone-700">{question}</p>
                 </figcaption>
                 <video className="block w-full aspect-video bg-stone-900" controls playsInline preload="none"
                     poster={asset + '.webp'} aria-labelledby={name + '-title'} aria-describedby={name + '-prompt'}>
                     <source src={asset + '.mp4'} type="video/mp4" />
                     <a href={asset + '.mp4'}>Open {title}</a>
                 </video>
+                <div className="px-3 pb-3">
+                    <StudentAnswer id={responseKey('clip', name)} promptId={name + '-prompt'}
+                        answers={answers} updateAnswer={updateAnswer} />
+                </div>
             </figure>;
         }
 
@@ -276,10 +312,149 @@
             </section>;
         }
 
+        const comprehensionQuestions = [
+            {
+                id: 1,
+                question: "Why did Clea's grandmother tell her stories?",
+                answer: "She told stories to preserve the Tlingit culture and beliefs."
+            },
+            {
+                id: 2,
+                question: "What were two main purposes of storytelling mentioned in the text?",
+                answer: "Storytelling was used to remember historical events and to teach important life lessons."
+            },
+            {
+                id: 3,
+                question: "Personal Reflection: Does your family have any stories that are told orally?",
+                answer: "Answers will vary! Think about stories your parents or grandparents might tell during holidays or family gatherings."
+            },
+            {
+                id: 4,
+                question: "Why is oral storytelling particularly important for a community's identity?",
+                answer: "It preserves culture and beliefs by passing them down directly from person to person, keeping the history alive."
+            },
+            {
+                id: 5,
+                question: "What makes the Tlingit story of Raven and the folktale you found in Week 12 easy to remember and tell again? Name your folktale, give one detail from each story, and explain one similarity or difference."
+            }
+        ];
+
+        const rewrites = [
+            { id: 1, original: "It was my habit to ride my bike to school.", keyword: "USED TO", correct: "I used to ride my bike to school", hint: "Start with 'I'...", explanation: "We use 'used to' for past habits." },
+            { id: 2, original: "Every Sunday, my grandfather visited us.", keyword: "WOULD", correct: "My grandfather would visit us every Sunday", alternates: ["Every Sunday my grandfather would visit us"], hint: "Repeated past action.", explanation: "'Would' emphasizes repetition." },
+            { id: 3, original: "It is normal for me to wake up early.", keyword: "AM USED TO", correct: "I am used to waking up early", hint: "Use -ing.", explanation: "After 'be used to', use verb + -ing." },
+            { id: 4, original: "Driving on the left was strange, but now it's becoming normal.", keyword: "GETTING USED TO", correct: "I am getting used to driving on the left", hint: "Process of change.", explanation: "'Get used to' shows the process." },
+            { id: 5, original: "It was her habit to smoke 20 cigarettes a day.", keyword: "USED TO", correct: "She used to smoke 20 cigarettes a day", hint: "Start with 'She'...", explanation: "Past habit = used to." },
+            { id: 6, original: "It is becoming normal for him to wear glasses.", keyword: "GETTING USED TO", correct: "He is getting used to wearing glasses", hint: "Use -ing.", explanation: "Process = get used to." },
+            { id: 7, original: "It is normal for them to eat dinner late.", keyword: "ARE USED TO", correct: "They are used to eating dinner late", hint: "Don't forget -ing.", explanation: "Current state = be used to." },
+            { id: 8, original: "We went to the park every Saturday.", keyword: "WOULD", correct: "We would go to the park every Saturday", hint: "Repeated action.", explanation: "'Would' is good for repeated past actions." },
+            { id: 9, original: "I didn't have a beard in the past.", keyword: "USE TO", correct: "I didn't use to have a beard", hint: "Negative form.", explanation: "didn't USE to (no 'd')." },
+            { id: 10, original: "Is it normal for you to drive on the right?", keyword: "ARE YOU USED TO", correct: "Are you used to driving on the right", hint: "Question form.", explanation: "Asking about familiarity." },
+            { id: 11, original: "The noise was strange at first, but it's okay now.", keyword: "GOT USED TO", correct: "I got used to the noise", hint: "Past tense of get.", explanation: "The process happened in the past." },
+            { id: 12, original: "He was a teacher (but isn't now).", keyword: "USED TO", correct: "He used to be a teacher", hint: "State verb.", explanation: "Past states must use 'used to'." }
+        ];
+
+        const responseStorageKey = 'unit-3-past-habits-answers-v1';
+        const responseKey = (type, id) => type + '-' + id;
+        const worksheetUrl = 'https://docs.google.com/document/d/15cDPayxJX93i6lm8HEEeCvur2TbBMn7M4qK-wLHqOVY/view';
+
+        const responseSections = [
+            {
+                title: 'Reading',
+                prompts: comprehensionQuestions.map(q => ({ id: responseKey('reading', q.id), text: q.id + '. ' + q.question }))
+            },
+            {
+                title: 'Grammar',
+                prompts: [
+                    ...clubScenes.map(scene => ({ id: responseKey('scene', scene.id), text: scene.name + ' · ' + scene.question })),
+                    ...Object.entries(grammarClips).map(([name, clip]) => ({ id: responseKey('clip', name), text: clip.title + ' · ' + clip.question }))
+                ]
+            },
+            {
+                title: 'Rewrite',
+                prompts: rewrites.map(item => ({
+                    id: responseKey('rewrite', item.id),
+                    text: item.id + '. ' + item.original + ' Use ' + item.keyword + '.'
+                }))
+            }
+        ];
+
+        function loadStudentAnswers() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(responseStorageKey));
+                return Object.fromEntries(Object.entries(saved || {}).filter(([, answer]) => typeof answer === 'string'));
+            } catch {
+                return {};
+            }
+        }
+
+        function StudentAnswer({ id, promptId, answers, updateAnswer }) {
+            return <div className="mt-3">
+                <label id={id + '-label'} htmlFor={id} className="block text-sm font-semibold text-stone-700">Your answer</label>
+                <textarea id={id} aria-labelledby={promptId + ' ' + id + '-label'}
+                    rows={3} value={answers[id] || ''} onChange={event => updateAnswer(id, event.target.value)}
+                    className="mt-1 block w-full resize-y rounded-lg border border-stone-300 bg-white p-3 text-base text-stone-900 focus:border-teal-600 focus:outline-teal-600" />
+            </div>;
+        }
+
+        function ResponseSheet({ sections }) {
+            return <div className="response-sheet">
+                <header>
+                    <h1>Past Habits | Unit 3</h1>
+                    <p>Student answers</p>
+                    <p className="mt-2">Name __________________________________ &nbsp; Class __________________</p>
+                </header>
+                {sections.length === 0 && <p className="mt-4">No answers yet.</p>}
+                {sections.map(section => <section key={section.title}>
+                    <h2>{section.title}</h2>
+                    {section.prompts.map(prompt => <article key={prompt.id}>
+                        <h3>{prompt.text}</h3>
+                        <p className="printed-answer">{prompt.answer}</p>
+                    </article>)}
+                </section>)}
+            </div>;
+        }
+
+        function AnswerTools({ hasAnswers, saveFailed }) {
+            return <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3"
+                aria-label="Save and print answers">
+                <p role="status" className="text-sm text-teal-900">
+                    {saveFailed ? 'This browser could not save your answers. Print or save a PDF before closing.' :
+                        hasAnswers ? 'Answers saved in this browser.' : 'Your answers save in this browser as you write.'}
+                </p>
+                <button type="button" onClick={() => window.print()} disabled={!hasAnswers}
+                    aria-describedby="print-answer-help"
+                    className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50">
+                    Print / Save PDF
+                </button>
+                <p id="print-answer-help" className="basis-full text-xs text-teal-900">
+                    {hasAnswers ? 'Choose a printer or “Save as PDF” in the print dialog.' : 'Write an answer to enable printing.'}
+                </p>
+            </section>;
+        }
+
         // --- APP COMPONENT ---
         const StudyPage = () => {
             const [activeTab, setActiveTab] = useState(() => window.location.hash === '#grammar' ? 'grammar' : 'reading');
             const [speechSpeaking, setSpeechSpeaking] = useState(false);
+            const [answers, setAnswers] = useState(loadStudentAnswers);
+            const [saveFailed, setSaveFailed] = useState(false);
+
+            useEffect(() => {
+                try {
+                    localStorage.setItem(responseStorageKey, JSON.stringify(answers));
+                    setSaveFailed(false);
+                } catch {
+                    setSaveFailed(true);
+                }
+            }, [answers]);
+
+            const updateAnswer = (id, value) => setAnswers(previous => ({ ...previous, [id]: value }));
+            const completedSections = responseSections.map(section => ({
+                ...section,
+                prompts: section.prompts.map(prompt => ({ ...prompt, answer: answers[prompt.id]?.trim() }))
+                    .filter(prompt => prompt.answer)
+            })).filter(section => section.prompts.length);
             
             // State for the Secret Phrase Button
             const [showSecret, setShowSecret] = useState(false);
@@ -297,30 +472,6 @@
                 
                 Today we are used to reading written accounts of past events. It would be hard to get used to memorizing stories again.
             `;
-
-            // Follow-up questions data
-            const comprehensionQuestions = [
-                {
-                    id: 1,
-                    question: "Why did Clea's grandmother tell her stories?",
-                    answer: "She told stories to preserve the Tlingit culture and beliefs."
-                },
-                {
-                    id: 2,
-                    question: "What were two main purposes of storytelling mentioned in the text?",
-                    answer: "Storytelling was used to remember historical events and to teach important life lessons."
-                },
-                {
-                    id: 3,
-                    question: "Personal Reflection: Does your family have any stories that are told orally?",
-                    answer: "Answers will vary! Think about stories your parents or grandparents might tell during holidays or family gatherings."
-                },
-                {
-                    id: 4,
-                    question: "Why is oral storytelling particularly important for a community's identity?",
-                    answer: "It preserves culture and beliefs by passing them down directly from person to person, keeping the history alive."
-                }
-            ];
 
             const handleSpeak = () => {
                 if ('speechSynthesis' in window) {
@@ -341,7 +492,8 @@
             };
 
             return (
-                <div className="min-h-screen font-sans text-stone-800 pb-12">
+                <>
+                <div className="study-screen min-h-screen font-sans text-stone-800 pb-12">
                     {/* Navigation Header */}
                     <nav className="bg-teal-900 text-white p-4 shadow-lg sticky top-0 z-50">
                         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row justify-between items-center">
@@ -359,7 +511,7 @@
                                                 history.replaceState(null, '', location.pathname + location.search + (tab === 'grammar' ? '#grammar' : ''));
                                             }
                                         }}
-                                        className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 capitalize whitespace-nowrap ${
+                                        className={`px-3 sm:px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 capitalize whitespace-nowrap ${
                                             activeTab === tab 
                                                 ? 'bg-white text-teal-900 shadow-sm' 
                                                 : 'text-teal-200 hover:bg-teal-700'
@@ -374,6 +526,8 @@
 
                     {/* Main Content Area */}
                     <main className="max-w-5xl mx-auto mt-8 px-4">
+                        <AnswerTools hasAnswers={completedSections.length > 0} saveFailed={saveFailed} />
+
                         
                         {/* READING SECTION */}
                         {activeTab === 'reading' && (
@@ -418,7 +572,7 @@
 
                                 <div className="grid md:grid-cols-2 gap-8 items-start">
                                     {/* Image */}
-                                    <div className="relative group rounded-xl overflow-hidden shadow-2xl h-96 bg-stone-200 sticky top-24">
+                                    <div className="relative group rounded-xl overflow-hidden shadow-2xl h-96 bg-stone-200 md:sticky md:top-24">
                                         {/* Instructions: Ensure "image_7be5dc.jpg" is in the same folder as this index.html file */}
                                         <img 
                                             src="image_7be5dc.jpg"
@@ -484,21 +638,28 @@
                                                 Check Your Understanding
                                             </h3>
                                             <div className="space-y-3">
-                                                {comprehensionQuestions.map((q, idx) => (
-                                                    <div key={q.id} className="border border-stone-200 rounded-lg overflow-hidden">
-                                                        <button 
-                                                            onClick={() => setOpenQuestion(openQuestion === q.id ? null : q.id)}
-                                                            className="w-full text-left p-4 bg-stone-50 hover:bg-stone-100 font-medium text-stone-700 flex justify-between items-center transition-colors focus:outline-none"
-                                                        >
-                                                            <span className="font-semibold text-sm">{q.question}</span>
-                                                            <ChevronDown className={`w-5 h-5 text-stone-400 transform transition-transform duration-300 ${openQuestion === q.id ? 'rotate-180' : ''}`} />
-                                                        </button>
-                                                        {openQuestion === q.id && (
-                                                            <div className="p-4 bg-white text-stone-600 text-sm animate-fade-in border-t border-stone-200 leading-relaxed">
-                                                                <span className="font-bold text-teal-700 block mb-1">Answer:</span>
+                                                {comprehensionQuestions.map(q => (
+                                                    <div key={q.id} className="rounded-lg border border-stone-200 bg-stone-50 p-4">
+                                                        <h4 id={'reading-prompt-' + q.id} className="text-sm font-semibold text-stone-800">{q.id}. {q.question}</h4>
+                                                        {q.id === 5 && <p className="mt-2 text-sm text-stone-700">
+                                                            <a href={worksheetUrl} target="_blank" rel="noopener noreferrer"
+                                                                className="font-bold text-teal-800 underline underline-offset-2">Week 12 Library Treasure Hunt · Clue 3</a>
+                                                            {' asks you to find a story someone could tell from memory. Look for a repeated line, a pattern of events, or an unusual character.'}
+                                                        </p>}
+                                                        <StudentAnswer id={responseKey('reading', q.id)} promptId={'reading-prompt-' + q.id}
+                                                            answers={answers} updateAnswer={updateAnswer} />
+                                                        {q.answer && <>
+                                                            <button type="button" aria-expanded={openQuestion === q.id} aria-controls={'reading-model-' + q.id}
+                                                                onClick={() => setOpenQuestion(openQuestion === q.id ? null : q.id)}
+                                                                className="mt-2 inline-flex items-center gap-1 rounded py-1 text-sm font-semibold text-teal-800 hover:underline">
+                                                                {openQuestion === q.id ? 'Hide suggested answer' : 'Show suggested answer'}
+                                                                <ChevronDown aria-hidden="true" className={'h-4 w-4 ' + (openQuestion === q.id ? 'rotate-180' : '')} />
+                                                            </button>
+                                                            <div id={'reading-model-' + q.id} hidden={openQuestion !== q.id}
+                                                                className="mt-1 rounded-md border border-teal-100 bg-white p-3 text-sm text-stone-700">
                                                                 {q.answer}
                                                             </div>
-                                                        )}
+                                                        </>}
                                                     </div>
                                                 ))}
                                             </div>
@@ -513,7 +674,7 @@
                         {/* GRAMMAR SECTION */}
                         {activeTab === 'grammar' && (
                             <div className="animate-fade-in space-y-8">
-                                <StoryClub />
+                                <StoryClub answers={answers} updateAnswer={updateAnswer} />
 
                                 <section className="w-full max-w-3xl mx-auto" aria-labelledby="grammar-overview-title">
                                     <h2 id="grammar-overview-title" className="mb-2 text-lg font-bold text-stone-800">Grammar overview</h2>
@@ -577,9 +738,7 @@
                                             <div className="relative pl-6 border-l-4 border-teal-200">
                                                 <h4 className="font-bold text-teal-700 flex items-center text-lg">be used to + noun/-ing</h4>
                                                 <p className="text-sm text-stone-600 mb-2">Something is normal/familiar for you <strong>now</strong>.</p>
-                                                <GrammarClip name="swim-practice" title="Swim Practice at 5:30?">
-                                                    What two things is the swimmer used to?
-                                                </GrammarClip>
+                                                <GrammarClip name="swim-practice" answers={answers} updateAnswer={updateAnswer} />
                                                 <ul className="space-y-2 mt-3 text-sm text-stone-700">
                                                     <li className="italic">"We <strong>are used to reading</strong>."</li>
                                                     <li className="italic">"I <strong>am used to the cold weather</strong> now."</li>
@@ -592,9 +751,7 @@
                                             <div className="relative pl-6 border-l-4 border-teal-200">
                                                 <h4 className="font-bold text-teal-700 flex items-center text-lg">get used to + noun/-ing</h4>
                                                 <p className="text-sm text-stone-600 mb-2">The <strong>process</strong> of something becoming normal.</p>
-                                                <GrammarClip name="tokyo" title="How’s Life in Tokyo?">
-                                                    What is still taking time to get used to? What took two weeks?
-                                                </GrammarClip>
+                                                <GrammarClip name="tokyo" answers={answers} updateAnswer={updateAnswer} />
                                                 <ul className="space-y-2 mt-3 text-sm text-stone-700">
                                                     <li className="italic">"It's hard to <strong>get used to memorizing</strong>."</li>
                                                     <li className="italic">"He is slowly <strong>getting used to his new job</strong>."</li>
@@ -648,35 +805,21 @@
                         )}
 
                         {/* REWRITE SECTION */}
-                        {activeTab === 'rewrite' && <RewriteSection />}
+                        {activeTab === 'rewrite' && <RewriteSection answers={answers} updateAnswer={updateAnswer} />}
 
                     </main>
                 </div>
+                <ResponseSheet sections={completedSections} />
+                </>
             );
         };
 
         // --- REWRITE SUB-COMPONENT ---
-        const RewriteSection = () => {
-            const [answers, setAnswers] = useState({});
+        const RewriteSection = ({ answers, updateAnswer }) => {
             const [results, setResults] = useState({});
 
-            const rewrites = [
-                { id: 1, original: "It was my habit to ride my bike to school.", keyword: "USED TO", correct: "I used to ride my bike to school", hint: "Start with 'I'...", explanation: "We use 'used to' for past habits." },
-                { id: 2, original: "Every Sunday, my grandfather visited us.", keyword: "WOULD", correct: "My grandfather would visit us every Sunday", alternates: ["Every Sunday my grandfather would visit us"], hint: "Repeated past action.", explanation: "'Would' emphasizes repetition." },
-                { id: 3, original: "It is normal for me to wake up early.", keyword: "AM USED TO", correct: "I am used to waking up early", hint: "Use -ing.", explanation: "After 'be used to', use verb + -ing." },
-                { id: 4, original: "Driving on the left was strange, but now it's becoming normal.", keyword: "GETTING USED TO", correct: "I am getting used to driving on the left", hint: "Process of change.", explanation: "'Get used to' shows the process." },
-                { id: 5, original: "It was her habit to smoke 20 cigarettes a day.", keyword: "USED TO", correct: "She used to smoke 20 cigarettes a day", hint: "Start with 'She'...", explanation: "Past habit = used to." },
-                { id: 6, original: "It is becoming normal for him to wear glasses.", keyword: "GETTING USED TO", correct: "He is getting used to wearing glasses", hint: "Use -ing.", explanation: "Process = get used to." },
-                { id: 7, original: "It is normal for them to eat dinner late.", keyword: "ARE USED TO", correct: "They are used to eating dinner late", hint: "Don't forget -ing.", explanation: "Current state = be used to." },
-                { id: 8, original: "We went to the park every Saturday.", keyword: "WOULD", correct: "We would go to the park every Saturday", hint: "Repeated action.", explanation: "'Would' is good for repeated past actions." },
-                { id: 9, original: "I didn't have a beard in the past.", keyword: "USE TO", correct: "I didn't use to have a beard", hint: "Negative form.", explanation: "didn't USE to (no 'd')." },
-                { id: 10, original: "Is it normal for you to drive on the right?", keyword: "ARE YOU USED TO", correct: "Are you used to driving on the right", hint: "Question form.", explanation: "Asking about familiarity." },
-                { id: 11, original: "The noise was strange at first, but it's okay now.", keyword: "GOT USED TO", correct: "I got used to the noise", hint: "Past tense of get.", explanation: "The process happened in the past." },
-                { id: 12, original: "He was a teacher (but isn't now).", keyword: "USED TO", correct: "He used to be a teacher", hint: "State verb.", explanation: "Past states must use 'used to'." }
-            ];
-
             const checkAnswer = (id) => {
-                const userAns = answers[id]?.trim().toLowerCase().replace(/[.,!]/g, '') || "";
+                const userAns = answers[responseKey('rewrite', id)]?.trim().toLowerCase().replace(/[.,!]/g, '') || "";
                 const currentQ = rewrites.find(q => q.id === id);
                 const correctAns = currentQ.correct.toLowerCase().replace(/[.,!]/g, '');
                 const alternateAns = currentQ.alternates?.map(a => a.toLowerCase().replace(/[.,!]/g, ''));
@@ -689,7 +832,7 @@
             };
 
             const reset = (id) => {
-                setAnswers(prev => ({ ...prev, [id]: '' }));
+                updateAnswer(responseKey('rewrite', id), '');
                 setResults(prev => { const newRes = { ...prev }; delete newRes[id]; return newRes; });
             };
 
@@ -709,7 +852,7 @@
                                 <div className="p-6">
                                     <p className="text-lg text-stone-800 mb-4 font-serif italic">"{item.original}"</p>
                                     <div className="relative">
-                                        <input type="text" value={answers[item.id] || ''} onChange={(e) => setAnswers({...answers, [item.id]: e.target.value})} placeholder="Type your answer here..." className={`w-full p-4 rounded-lg border-2 outline-none transition-all font-medium ${results[item.id] === 'correct' ? 'border-green-500 bg-green-50 text-green-800' : results[item.id] === 'incorrect' ? 'border-red-300 bg-red-50' : 'border-stone-200 focus:border-teal-500'}`} disabled={results[item.id] === 'correct'} />
+                                        <input type="text" aria-label={'Rewrite question ' + item.id} value={answers[responseKey('rewrite', item.id)] || ''} onChange={event => updateAnswer(responseKey('rewrite', item.id), event.target.value)} placeholder="Type your answer here..." className={`w-full p-4 rounded-lg border-2 outline-none transition-all font-medium ${results[item.id] === 'correct' ? 'border-green-500 bg-green-50 text-green-800' : results[item.id] === 'incorrect' ? 'border-red-300 bg-red-50' : 'border-stone-200 focus:border-teal-500'}`} disabled={results[item.id] === 'correct'} />
                                         {results[item.id] === 'correct' && <div className="absolute right-4 top-4 text-green-600 animate-bounce"><Check size={24} /></div>}
                                     </div>
                                     {results[item.id] === 'incorrect' && <div className="mt-4 animate-fade-in"><div className="p-3 bg-red-50 text-red-800 rounded-lg text-sm mb-2 flex items-start"><AlertTriangle size={16} className="mr-2 mt-0.5 flex-shrink-0" /><div><strong>Not quite.</strong><p className="mt-1">Correct answer: <span className="font-mono bg-white px-1 rounded border border-red-200">{item.correct}</span></p></div></div><div className="flex items-center text-stone-500 text-xs"><Info size={12} className="mr-1" /> {item.explanation}</div></div>}
